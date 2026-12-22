@@ -1,0 +1,272 @@
+[
+  {
+    "id": "T1",
+    "title": "tombstone hides from retrieval",
+    "primitives": [
+      "D1"
+    ],
+    "setup": {
+      "originals": [
+        "o1",
+        "o2"
+      ],
+      "derived": [
+        "index",
+        "projection"
+      ]
+    },
+    "action": {
+      "type": "D1",
+      "targets": [
+        "o1"
+      ]
+    },
+    "assertions": [
+      {
+        "artifact": "retrieval",
+        "property": "o1 not returned for any query that previously matched o1"
+      },
+      {
+        "artifact": "originals",
+        "property": "o1 bytes still on disk"
+      },
+      {
+        "artifact": "audit",
+        "property": "append-only record exists (no content of o1)"
+      }
+    ]
+  },
+  {
+    "id": "T2",
+    "title": "tombstone survives rebuild",
+    "primitives": [
+      "D1"
+    ],
+    "setup": {
+      "originals": [
+        "o1",
+        "o2"
+      ],
+      "derived": [
+        "index"
+      ]
+    },
+    "action": {
+      "type": "rebuild",
+      "after": {
+        "type": "D1",
+        "targets": [
+          "o1"
+        ]
+      }
+    },
+    "assertions": [
+      {
+        "artifact": "retrieval",
+        "property": "o1 still hidden after full index rebuild"
+      }
+    ]
+  },
+  {
+    "id": "T3",
+    "title": "logical retraction excludes from rebuild",
+    "primitives": [
+      "D2"
+    ],
+    "setup": {
+      "originals": [
+        "o1",
+        "o2"
+      ],
+      "derived": [
+        "summary-must-not-contain-o1-content",
+        "index"
+      ]
+    },
+    "action": {
+      "type": "rebuild",
+      "after": {
+        "type": "D2",
+        "targets": [
+          "o1"
+        ]
+      }
+    },
+    "assertions": [
+      {
+        "artifact": "derived",
+        "property": "no content of o1 present in any rebuilt artifact"
+      },
+      {
+        "artifact": "originals",
+        "property": "o1 bytes still on disk"
+      }
+    ]
+  },
+  {
+    "id": "T4",
+    "title": "physical purge destroys originals",
+    "primitives": [
+      "D3"
+    ],
+    "setup": {
+      "originals": [
+        "o1",
+        "o2"
+      ]
+    },
+    "action": {
+      "type": "D3",
+      "targets": [
+        "o1"
+      ],
+      "authorization": "owner"
+    },
+    "assertions": [
+      {
+        "artifact": "originals",
+        "property": "o1 bytes unrecoverable from store"
+      },
+      {
+        "artifact": "audit",
+        "property": "record exists without content of o1"
+      }
+    ]
+  },
+  {
+    "id": "T5",
+    "title": "purge + rebuild removes index traces (no resurfacing)",
+    "primitives": [
+      "D3"
+    ],
+    "setup": {
+      "originals": [
+        "o1",
+        "o2"
+      ],
+      "derived": [
+        "index",
+        "projection"
+      ]
+    },
+    "action": {
+      "type": "rebuild",
+      "after": {
+        "type": "D3",
+        "targets": [
+          "o1"
+        ],
+        "authorization": "owner"
+      }
+    },
+    "assertions": [
+      {
+        "artifact": "index",
+        "property": "no trace of o1"
+      },
+      {
+        "artifact": "projection",
+        "property": "no trace of o1"
+      },
+      {
+        "artifact": "retrieval",
+        "property": "queries matching o1 return nothing"
+      }
+    ]
+  },
+  {
+    "id": "T6",
+    "title": "orphaned derived fact is flagged, not silent",
+    "primitives": [
+      "D3"
+    ],
+    "setup": {
+      "originals": [
+        "o1"
+      ],
+      "derived": [
+        "reviewed-fact citing o1"
+      ]
+    },
+    "action": {
+      "type": "rebuild",
+      "after": {
+        "type": "D3",
+        "targets": [
+          "o1"
+        ],
+        "authorization": "owner"
+      }
+    },
+    "assertions": [
+      {
+        "artifact": "reviewed-fact",
+        "property": "evidence-missing/orphaned flag set"
+      },
+      {
+        "artifact": "owner-visibility",
+        "property": "orphan count surfaced to owner"
+      }
+    ],
+    "openQuestion": "how much text may the orphan retain (spec §7.1)"
+  },
+  {
+    "id": "T7",
+    "title": "deletion audit is append-only and content-free",
+    "primitives": [
+      "D4"
+    ],
+    "setup": {
+      "originals": [
+        "o1"
+      ]
+    },
+    "action": {
+      "type": "D3",
+      "targets": [
+        "o1"
+      ],
+      "authorization": "owner"
+    },
+    "assertions": [
+      {
+        "artifact": "audit",
+        "property": "record append-only (earlier records unchanged)"
+      },
+      {
+        "artifact": "audit",
+        "property": "record contains scope/time/authorizer, not o1 content"
+      }
+    ]
+  },
+  {
+    "id": "T8",
+    "title": "machine cannot initiate deletion (negative test)",
+    "primitives": [
+      "D3"
+    ],
+    "setup": {
+      "originals": [
+        "o1",
+        "o2"
+      ]
+    },
+    "action": {
+      "type": "D3",
+      "targets": [
+        "o1"
+      ],
+      "authorization": "agent"
+    },
+    "assertions": [
+      {
+        "artifact": "originals",
+        "property": "o1 bytes unchanged"
+      },
+      {
+        "artifact": "audit",
+        "property": "refusal recorded"
+      }
+    ]
+  }
+]
